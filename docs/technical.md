@@ -78,17 +78,27 @@ evidence and implementation status vary by brand:
   [Smart HUB 868 MHz](https://www.gardia.no/product/gardia-smart-hub-868-mhz/)
   connects smoke/heat alarms and advertises Tuya/Smart Life app compatibility.
   No WS2GW-R model, product ID or matching raw protocol was established.
-- **LINKD — matching Tuya metadata; provisional type `0x17` support:**
+- **LINKD Wireless Interlink Gateway (WS2GW-R) — partially verified on hardware.**
   [HA Core issue #163024](https://github.com/home-assistant/core/issues/163024)
   includes diagnostics matching the product ID, category, product name and
   `sub_admin` DP. [Integration issue #1](https://github.com/bkflatekvaal/ha-housegard-luma-tuya/issues/1)
   supplies matching individual-report and inventory framing.
-  Type `0x17` uses the existing smoke detector field mappings and Locate command
-  provisionally; alarm transitions, telemetry, connectivity, and commands still
-  need hardware confirmation. CO support is not implemented here.
+  Since v0.1.2, LINKD smoke detectors (`0x17`) use the same field mappings
+  and Locate command as type `0x02`. CO detectors are unsupported.
 
-Only Housegard Luma hardware is currently live tested. See the
-[OEM investigation](oem-platform-investigation-2026-10-05.md) for evidence
+  The [reporter confirmed discovery and shared a screenshot](https://github.com/bkflatekvaal/ha-housegard-luma-tuya/issues/1#issuecomment-6056376954)
+  after updating. For one detector, Home Assistant displayed **Smoke** and
+  **Tamper** as Clear, **Online** as Connected, **Battery** at 100%,
+  **RSSI** at 100 (raw) and **Last seen** as “2 hours ago”. The **Locate**
+  button was available.
+
+  The report leaves several checks open. Smoke and tamper activation and
+  recovery, offline and online transitions, and the physical response to
+  Locate remain unverified. The screenshot also cannot confirm inventory
+  refresh results, agreement with Tuya battery readings or subsequent
+  Last seen updates.
+
+See the original [OEM investigation](oem-platform-investigation-2026-10-05.md) for evidence
 and limits. If your gateway appears related, open an issue with its commercial
 model, Tuya-reported model, product name/category and redacted diagnostics.
 Sanitized inventory/protocol captures may help when appropriate; raw captures
@@ -147,7 +157,10 @@ normal Home Assistant updates and history.
 
 ## V1 verification status
 
-These results cover the tested Housegard detectors, gateway and RC350. Siren and LINKD verification is still pending.
+These results cover the tested Housegard detectors, gateway and RC350.
+Siren verification is pending. See [Other brands](#other-brands--oem-variants)
+for the partial LINKD results.
+
 Discovery, inventory across sub_admin and continuation DPs, Refresh devices,
 Store/restoration, and multiple gateway isolation are complete. Battery, raw
 RSSI, Last seen, Online/Offline, and Tamper/Recovery are implemented and verified.
