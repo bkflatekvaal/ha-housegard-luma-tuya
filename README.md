@@ -16,6 +16,21 @@ configured in Home Assistant.
 **Locate and Sound Test can make alarms sound.** The beta adds no siren
 controls and cannot tell you whether a siren is sounding.
 
+## Other brands and models
+
+Only Housegard Luma devices have been tested on hardware. If you use another
+brand, look for **Wireless Interlink Gateway** in Tuya. The tested GW650
+reports model `WS2GW-R` and product ID `s3x3xmgbeohtvm40`.
+
+| Brand and model | Compatibility |
+| --- | --- |
+| **LINKD Wireless Interlink Gateway (WS2GW-R)** | Provisional support for smoke detectors of type `0x17`. [Hardware verification pending](https://github.com/bkflatekvaal/ha-housegard-luma-tuya/issues/1). CO detectors are unsupported. |
+| **Heiman WS2GW-R** | Shares the GW650’s model number in Tuya. Compatibility with Heiman firmware is unverified. |
+| **Gardia Smart HUB 868 MHz** | Works with Tuya / Smart Life. Compatibility with this integration is unverified. |
+
+See [compatibility details](docs/technical.md#other-brands--oem-variants)
+for the evidence behind each model.
+
 ## Install with Marketplace
 
 First, check that your GW650 appears in the official **Tuya** integration.
