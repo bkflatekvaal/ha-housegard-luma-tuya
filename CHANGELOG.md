@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.1.3-beta.1
+
+- Add experimental read-only discovery and persistence for Luma Siren
+  (`0x15`, #2) with Online, Battery, raw RSSI and Last seen.
+- Keep siren controls and alarm/tamper interpretation disabled pending
+  hardware evidence. Existing detector and gateway commands are unchanged.
+
 ## 0.1.2
 
 - Add provisional LINKD smoke detector type `0x17` support using the same

@@ -71,6 +71,9 @@ def _parse_individual_report(raw: bytes) -> LumaSubdevice | None:
     device_type = raw[3]
     # LINKD 0x17 provisionally shares the 0x02 layout; hardware confirmation pending.
     is_detector = device_type in (0x02, 0x17, 0x12)
+    # The 0x15 header fits the common telemetry layout (issue #2).
+    # Siren alarm and tamper fields have no verified mapping.
+    has_telemetry = is_detector or device_type == 0x15
     status = raw[8:10]
     tamper = {bytes((0, 0)): False, bytes((1, 0)): True}.get(status)
     name_len = int.from_bytes(raw[17:19], "little")
@@ -104,9 +107,11 @@ def _parse_individual_report(raw: bytes) -> LumaSubdevice | None:
         index=raw[2],
         device_type=device_type,
         tamper=tamper if is_detector else None,
-        battery=raw[10] if is_detector and raw[10] <= 100 else None,
+        battery=raw[10] if has_telemetry and raw[10] <= 100 else None,
         unknown_13=raw[13],
-        rssi=raw[14] if is_detector else None,
+        rssi=raw[14]
+        if is_detector or (device_type == 0x15 and raw[14] != 0xFF)
+        else None,
         firmware=f"{fw >> 4}.{fw & 0x0F}",
         name=name,
     )
@@ -184,7 +189,7 @@ def inspect_inventory(value: object) -> tuple[list[LumaSubdevice], dict]:
         except UnicodeDecodeError:
             detail["reason"] = "invalid_utf16"
             continue
-        if body[1] not in (0x02, 0x17, 0x12, 0x0A):
+        if body[1] not in (0x02, 0x17, 0x12, 0x0A, 0x15):
             detail["reason"] = "unknown_type"
             continue
         records.append(

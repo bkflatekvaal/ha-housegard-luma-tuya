@@ -15,6 +15,13 @@ class SubdeviceRegistry:
         self.devices: dict[int, LumaSubdevice] = {}
         self.inventory_diagnostics: dict = {}
 
+    def _previous(self, device):
+        """Never merge detector state across a siren index reassignment."""
+        previous = self.devices.get(device.index)
+        if previous and (previous.device_type == 0x15) != (device.device_type == 0x15):
+            return None
+        return previous
+
     def update(self, value: object) -> LumaSubdevice | None:
         """Compatibility entry point for callers expecting a single report."""
         devices = self.update_many(value)
@@ -32,7 +39,7 @@ class SubdeviceRegistry:
             incoming, self.inventory_diagnostics = inspect_inventory(raw)
             merged = []
             for device in incoming:
-                previous = self.devices.get(device.index)
+                previous = self._previous(device)
                 device.inventory_source = "cached" if cached else "fresh"
                 device.inventory_received_at = None if cached else received_at
                 connectivity = {
@@ -72,7 +79,7 @@ class SubdeviceRegistry:
             return merged
         device = parse_sub_admin(value)
         if device is not None:
-            previous = self.devices.get(device.index)
+            previous = self._previous(device)
             if previous is not None and cached:
                 # Cache has no freshness guarantee. Preserve known telemetry.
                 device = replace(
@@ -87,7 +94,7 @@ class SubdeviceRegistry:
                     device.inventory_source = previous.inventory_source
                     device.inventory_received_at = previous.inventory_received_at
                     device.online_event_received_at = previous.online_event_received_at
-                device.last_seen = received_at
+                device.last_seen = None if cached else received_at
                 # A restored alarm needs an explicit verified clear report.
                 if (
                     previous is not None

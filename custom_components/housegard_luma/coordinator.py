@@ -34,6 +34,7 @@ MODELS = {
     0x17: "Luma Smoke Alarm",
     0x12: "Luma Heat Alarm",
     0x0A: "Luma RC350",
+    0x15: "Luma Siren",
 }
 
 

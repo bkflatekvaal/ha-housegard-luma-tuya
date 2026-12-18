@@ -54,7 +54,7 @@ def deserialize(data, gateway_id):
             type(index) is not int
             or not 0 <= index <= 255
             or type(kind) is not int
-            or kind not in (2, 0x17, 0x12, 0x0A)
+            or kind not in (2, 0x17, 0x12, 0x0A, 0x15)
         ):
             continue
 
@@ -81,7 +81,7 @@ def deserialize(data, gateway_id):
             if isinstance(record.get("firmware"), str)
             else None,
             battery=number("battery", 100),
-            rssi=number("rssi", 255),
+            rssi=number("rssi", 254 if kind == 0x15 else 255),
             tamper=boolean("tamper") if kind in (2, 0x17, 0x12) else None,
             smoke=boolean("smoke") if kind in (2, 0x17) else None,
             heat=boolean("heat") if kind == 0x12 else None,

@@ -21,7 +21,7 @@ async def async_setup_entry(hass, entry, async_add_entities):
         entry,
         async_add_entities,
         lambda gateway, index: [LumaOnline(gateway, index)],
-        device_types=(0x02, 0x17, 0x12, 0x0A),
+        device_types=(0x02, 0x17, 0x12, 0x0A, 0x15),
     )
 
 

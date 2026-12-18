@@ -3,11 +3,11 @@
 ![Housegard](custom_components/housegard_luma/brand/logo.svg)
 
 A custom Home Assistant integration for Housegard Luma gateways and their paired
-smoke alarms, heat alarms, and the Luma RC350 remote. The integration uses the
+smoke alarms, heat alarms, the Luma RC350 remote, and experimental Luma sirens. The integration uses the
 existing official Tuya integration and its cloud push connection; it does not add
 its own separate credentials, local keys, or custom cloud client.
 
-Community integration, version **0.1.2**, with core v1 functionality complete.
+Community integration, version **0.1.3-beta.1**, with core v1 functionality complete.
 See [CHANGELOG.md](CHANGELOG.md) for release notes. This repository can be used
 as a HACS custom repository; it is not listed in the default HACS catalog.
 
@@ -38,6 +38,22 @@ product ID `s3x3xmgbeohtvm40`. Subdevices are carried in proprietary raw
 
 The integration creates a small set of HA entities for each discovered subdevice,
 including state and diagnostic entities for the gateway and each alarm.
+
+### Experimental Luma Siren support
+
+The GW650 report in [issue #2](https://github.com/bkflatekvaal/ha-housegard-luma-tuya/issues/2)
+identifies type `0x15`. This beta accepts that type in the existing individual
+and inventory formats. Hardware confirmation is pending. Missing indexes alone
+do not identify sirens.
+
+- **Online** uses fresh inventory. Cached or restored data alone leaves it unknown.
+- **Battery** (%) and **RSSI** (raw, unit unknown) use the common telemetry
+  offsets provisionally. Compare them with the Tuya app where possible.
+- **Last seen** records the last live individual report. Inventory alone leaves
+  it unavailable.
+
+There are no siren controls, Locate button, sounding, alarm or tamper sensors
+for this type. Use the hardware's own indicators for alarm status.
 
 ## Requirements
 
@@ -111,6 +127,7 @@ name when discovered.
 | Gateway | Devices, Online devices, Offline devices; Refresh devices, Network Test, Sound Test |
 | Smoke alarm | Smoke, Tamper, Online, Battery, RSSI, Last seen; Locate |
 | Heat alarm | Heat, Tamper, Online, Battery, RSSI, Last seen; Locate |
+| Luma Siren (experimental) | Online, Battery, raw RSSI, Last seen |
 | RC350 remote | Online, inventory Battery/RSSI, Last seen; incoming action diagnostics |
 
 Refresh devices requests paired-device inventory, not fresh detector telemetry.
@@ -289,7 +306,7 @@ Git, CI, and release artifacts.
 
 Before tagging a release, run the checks above and ensure the GitHub Actions
 hassfest and HACS jobs pass. Keep the release tag and manifest version aligned;
-use `v0.1.2` for this release. HACS installs
+use `v0.1.3-beta.1` for this release. HACS installs
 directly from the public repository files. Include only public source/tests and
 exclude the ignored `PRIVATE/` evidence archive from manually built artifacts.
 

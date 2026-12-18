@@ -46,7 +46,7 @@ def test_name_framing(name):
     assert parse_sub_admin(raw[:-2]) is None
 
 
-@pytest.mark.parametrize("kind", [2, 0x17, 18, 10])
+@pytest.mark.parametrize("kind", [2, 0x17, 18, 10, 0x15])
 def test_inventory_online_transitions(kind):
     registry = SubdeviceRegistry("example-gateway")
     for online in (1, 0, 1):
@@ -100,6 +100,7 @@ def gateway(ha):
         (0x17, "Luma Smoke Alarm"),
         (18, "Luma Heat Alarm"),
         (10, "Luma RC350"),
+        (0x15, "Luma Siren"),
     ],
 )
 @pytest.mark.parametrize("firmware", [0x27, 0x39, 0xFF])
@@ -289,3 +290,58 @@ def test_smoke_type_persistence_entities_locate_and_online(ha, kind):
     )
     gw.capture.record(packet(kind=kind, alarm=1), "live_report")
     assert gw.capture.diagnostics()["packets"][-1]["smoke_raw"] == 1
+
+
+def test_siren_read_only(ha):
+    gw, entry = gateway(ha)
+    now = datetime.now(UTC)
+    raw = packet(kind=0x15, alarm=1, name="Siren A", firmware=0x10)
+    (cached,) = gw.registry.update_many(raw, cached=True, received_at=now)
+    assert cached.last_seen is cached.online is None
+    (fresh,) = gw.registry.update_many(raw, received_at=now)
+    assert fresh.last_seen == now
+    assert (fresh.name, fresh.firmware, fresh.battery, fresh.rssi) == (
+        "Siren A",
+        "1.0",
+        85,
+        50,
+    )
+    assert fresh.smoke is fresh.heat is fresh.tamper is None
+    storage = importlib.import_module(f"{PACKAGE}.storage")
+    data = storage.serialize(gw.registry)
+    data["devices"][0].update(smoke=True, heat=True, tamper=True)
+    gw.registry.devices = storage.deserialize(data, "example")
+    restored = gw.registry.devices[42]
+    assert restored.device_type == 0x15 and restored.last_seen == now
+    assert restored.smoke is restored.heat is restored.tamper is restored.online is None
+    entities = []
+    for platform in ("binary_sensor", "sensor", "button"):
+        module = importlib.import_module(f"{PACKAGE}.{platform}")
+        asyncio.run(module.async_setup_entry(gw.hass, entry, entities.extend))
+    assert {e._attr_unique_id for e in entities if getattr(e, "index", None) == 42} == {
+        f"example_42_{key}" for key in ("online", "battery", "rssi", "last_seen")
+    }
+    gw.manager.mq = object()
+    gw.manager.send_commands = lambda *args: pytest.fail("unexpected command")
+    assert not gw.can_locate(42)
+
+
+def test_siren_inventory_and_index_reuse():
+    registry = SubdeviceRegistry("example")
+    registry.update(packet(alarm=1))
+    mixed = (
+        bytes((2, 7, 2))
+        + inventory(0x15)[3:]
+        + bytes((len(packet()) - 3,))
+        + packet(index=43)[2:-1]
+    )
+    siren, detector = registry.update_many(mixed)
+    assert detector.index == 43
+    assert siren.online is True and siren.last_seen is None
+    assert (siren.battery, siren.rssi) == (85, 50)
+    assert siren.smoke is siren.heat is siren.tamper is None
+    raw = bytearray(packet(kind=0x15))
+    raw[10], raw[14] = 101, 255
+    device = parse_sub_admin(raw)
+    assert device.battery is device.rssi is None
+    assert parse_sub_admin(raw[:-2]) is None
