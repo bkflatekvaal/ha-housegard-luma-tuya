@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.1.3-beta.2
+
+- Reconcile entities when a subdevice index changes type during runtime.
+  Preserve existing unique IDs and entity objects, add missing capabilities,
+  and mark capabilities unavailable when the current type does not support them.
+- Keep siren support read-only and ensure Locate respects entity availability.
+- Add regression coverage for repeated detector/siren type changes through
+  individual reports and inventory, stable identities, and rejected siren Locate.
+
 ## 0.1.3-beta.1
 
 - Add experimental read-only discovery and persistence for Luma Siren
