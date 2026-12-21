@@ -73,7 +73,7 @@ class LumaLocateButton(LumaEntity, ButtonEntity):
 
     @property
     def available(self):
-        return self.gateway.can_locate(self.index)
+        return super().available and self.gateway.can_locate(self.index)
 
     async def async_press(self):
         await self.gateway.async_locate(self.index)

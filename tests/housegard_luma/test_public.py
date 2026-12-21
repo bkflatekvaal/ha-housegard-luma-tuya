@@ -345,3 +345,78 @@ def test_siren_inventory_and_index_reuse():
     device = parse_sub_admin(raw)
     assert device.battery is device.rssi is None
     assert parse_sub_admin(raw[:-2]) is None
+
+
+@pytest.mark.parametrize("initial", [0x02, 0x17, 0x12, 0x15])
+@pytest.mark.parametrize("source", ["individual", "inventory"])
+def test_live_type_changes_reconcile_entities_without_changing_ids(ha, initial, source):
+    gw, entry = gateway(ha)
+    gw.manager.mq = object()
+    gw.manager.send_commands = lambda *args: pytest.fail("unexpected command")
+    entities = []
+    for platform in ("binary_sensor", "sensor", "button"):
+        module = importlib.import_module(f"{PACKAGE}.{platform}")
+        asyncio.run(module.async_setup_entry(gw.hass, entry, entities.extend))
+
+    original = {}
+    common = {"online", "battery", "rssi", "last_seen"}
+    for kind in (initial, 0x15, 0x02, 0x12, 0x17, 0x15, initial):
+        raw = packet(kind=kind) if source == "individual" else inventory(kind)
+        gw.registry.update_many(raw, received_at=datetime.now(UTC))
+        ha.send(gw.hass, gw.signal)
+        ha.send(gw.hass, gw.signal)
+        current = [e for e in entities if getattr(e, "index", None) == 42]
+        ids = [e._attr_unique_id for e in current]
+        assert len(ids) == len(set(ids))
+        expected = (
+            common
+            if kind == 0x15
+            else common | {"tamper", "locate", "heat" if kind == 0x12 else "smoke"}
+        )
+        assert {f"example_42_{key}" for key in expected} <= set(ids)
+        for entity in current:
+            uid = entity._attr_unique_id
+            if uid in original:
+                assert entity is original[uid]
+            original[uid] = entity
+            key = uid.removeprefix("example_42_")
+            if key not in expected:
+                assert entity.available is False, (kind, key)
+        if kind == 0x15:
+            assert not gw.can_locate(42)
+            locate = original.get("example_42_locate")
+            if locate is not None:
+                with pytest.raises(RuntimeError):
+                    asyncio.run(locate.async_press())
+        else:
+            # Inventory does not establish alarm state; a report enables it.
+            gw.registry.update(packet(kind=kind))
+            ha.send(gw.hass, gw.signal)
+            active = "heat" if kind == 0x12 else "smoke"
+            assert original[f"example_42_{active}"].available
+            assert original["example_42_tamper"].available
+            assert original["example_42_locate"].available
+
+
+def test_type_changes_keep_other_indexes_and_entity_subscriptions(ha):
+    gw, entry = gateway(ha)
+    gw.manager.send_commands = lambda *args: pytest.fail("unexpected command")
+    gw.registry.update(packet(index=42))
+    gw.registry.update(packet(index=43, kind=0x12))
+    entities = []
+    module = importlib.import_module(f"{PACKAGE}.binary_sensor")
+    asyncio.run(module.async_setup_entry(gw.hass, entry, entities.extend))
+    for entity in entities:
+        entity.hass = gw.hass
+        asyncio.run(entity.async_added_to_hass())
+    originals = {entity._attr_unique_id: entity for entity in entities}
+    tamper = originals["example_42_tamper"]
+    other = originals["example_43_heat"]
+    for kind, expected in ((0x15, False), (0xFE, False), (0x17, True)):
+        gw.registry.update(packet(kind=kind))
+        ha.send(gw.hass, gw.signal)
+        assert tamper.available is expected
+        assert other.available
+        assert tamper.writes == other.writes
+    assert tamper.writes == 3
+    assert {entity._attr_unique_id: entity for entity in entities} == originals
